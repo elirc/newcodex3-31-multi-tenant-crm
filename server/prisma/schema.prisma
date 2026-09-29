@@ -1,0 +1,89 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum DealStage {
+  LEAD
+  QUALIFIED
+  PROPOSAL
+  WON
+  LOST
+}
+
+model Tenant {
+  id        String    @id @default(cuid())
+  slug      String    @unique
+  name      String
+  members   Member[]
+  companies Company[]
+  contacts  Contact[]
+  deals     Deal[]
+  audit     AuditEvent[]
+  createdAt DateTime  @default(now())
+}
+
+model Member {
+  id       String @id @default(cuid())
+  tenantId String
+  tenant   Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  email    String
+  role     String
+
+  @@unique([tenantId, email])
+}
+
+model Company {
+  id        String    @id @default(cuid())
+  tenantId  String
+  tenant    Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  name      String
+  domain    String?
+  contacts  Contact[]
+  deals     Deal[]
+  deletedAt DateTime?
+
+  @@index([tenantId, deletedAt])
+}
+
+model Contact {
+  id        String    @id @default(cuid())
+  tenantId  String
+  tenant    Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  companyId String?
+  company   Company?  @relation(fields: [companyId], references: [id])
+  name      String
+  email     String
+  deletedAt DateTime?
+
+  @@unique([tenantId, email])
+}
+
+model Deal {
+  id           String    @id @default(cuid())
+  tenantId     String
+  tenant       Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  companyId    String?
+  company      Company?  @relation(fields: [companyId], references: [id])
+  title        String
+  amountCents  Int
+  stage        DealStage @default(LEAD)
+  ownerUserId  String
+  deletedAt    DateTime?
+}
+
+model AuditEvent {
+  id        String   @id @default(cuid())
+  tenantId  String
+  tenant    Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  actorId   String
+  action    String
+  entity    String
+  entityId  String
+  diff      Json
+  createdAt DateTime @default(now())
+}
